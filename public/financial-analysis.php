@@ -72,6 +72,12 @@ if (!$company) {
     exit;
 }
 
+if ((new privacySuppression($app))->forCompany($companyNumber)['financials']) {
+    http_response_code(403);
+    echo json_encode(['error' => 'Financial history is hidden for data privacy']);
+    exit;
+}
+
 set_time_limit(180);
 @ini_set('memory_limit', '256M');
 

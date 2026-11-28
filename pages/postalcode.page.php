@@ -123,6 +123,110 @@
             </div>
         <?php endif; ?>
 
+        <h3 class="mt-4">Energy consumption in <?php echo e($pcodeDisplay); ?></h3>
+        <p class="text-muted">Metered gas and electricity consumption for 2024. Each figure is compared with all postcodes in the outcode.</p>
+        <div class="grid grid-2">
+            <?php
+            $energyFuels = [
+                'gas' => 'Gas',
+                'electricity' => 'Electricity',
+            ];
+            $energyPercent = static function (?float $part, ?float $whole): ?float {
+                if ($part === null || $whole === null || $whole == 0.0) {
+                    return null;
+                }
+
+                return ($part / $whole) * 100;
+            };
+            $energyShare = static function (?float $share): string {
+                if ($share === null) {
+                    return '—';
+                }
+                $decimals = $share >= 10 ? 0 : ($share >= 1 ? 1 : 2);
+
+                return number_format($share, $decimals) . '%';
+            };
+            $energyKwh = static function (?float $value): string {
+                if ($value === null) {
+                    return '—';
+                }
+
+                return number_format($value, 0);
+            };
+            ?>
+            <?php foreach ($energyFuels as $energyKey => $energyLabel):
+                $fuel = $energy[$energyKey];
+                $meanShare = $energyPercent($fuel['mean'], $fuel['area_mean']);
+                $totalShare = $energyPercent($fuel['total'], $fuel['area_total']);
+                $comparison = '';
+                if ($meanShare !== null) {
+                    $fuelName = strtolower($energyLabel);
+                    if ($meanShare >= 102) {
+                        $comparison = 'Mean consumption is ' . $energyShare($meanShare)
+                            . ' of the ' . $energy['outcode'] . ' average, so this postcode uses more '
+                            . $fuelName . ' per meter than the outcode overall.';
+                    } elseif ($meanShare <= 98) {
+                        $comparison = 'Mean consumption is ' . $energyShare($meanShare)
+                            . ' of the ' . $energy['outcode'] . ' average, so this postcode uses less '
+                            . $fuelName . ' per meter than the outcode overall.';
+                    } else {
+                        $comparison = 'Mean consumption is ' . $energyShare($meanShare)
+                            . ' of the ' . $energy['outcode'] . ' average, so this postcode uses about the same '
+                            . $fuelName . ' per meter as the outcode overall.';
+                    }
+                }
+            ?>
+                <div>
+                    <h4 class="mt-2"><?php echo e($energyLabel); ?></h4>
+                    <?php if ($fuel['status'] === 'unavailable'): ?>
+                        <p><?php echo e($energyLabel); ?> consumption data is not available right now.</p>
+                    <?php elseif ($fuel['status'] !== 'ready'): ?>
+                        <p>No <?php echo e(strtolower($energyLabel)); ?> consumption is recorded for this postcode.</p>
+                    <?php else: ?>
+                        <div class="table-scroll">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th></th>
+                                        <th class="num">This postcode</th>
+                                        <th class="num">Outcode <?php echo e($energy['outcode']); ?></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <th scope="row">Meters</th>
+                                        <td class="num"><?php echo e(number_format((int) $fuel['meters'])); ?></td>
+                                        <td class="num"><?php echo e($fuel['area_meters'] === null ? '—' : number_format((int) $fuel['area_meters'])); ?></td>
+                                    </tr>
+                                    <tr>
+                                        <th scope="row">Total (kWh)</th>
+                                        <td class="num"><?php echo e($energyKwh($fuel['total'])); ?></td>
+                                        <td class="num"><?php echo e($energyKwh($fuel['area_total'])); ?></td>
+                                    </tr>
+                                    <tr>
+                                        <th scope="row">Mean (kWh)</th>
+                                        <td class="num"><?php echo e($energyKwh($fuel['mean'])); ?></td>
+                                        <td class="num"><?php echo e($energyKwh($fuel['area_mean'])); ?></td>
+                                    </tr>
+                                    <tr>
+                                        <th scope="row">Median (kWh)</th>
+                                        <td class="num"><?php echo e($energyKwh($fuel['median'])); ?></td>
+                                        <td class="num"><?php echo e($energyKwh($fuel['area_median'])); ?></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <?php if ($comparison !== ''): ?>
+                            <p><?php echo e($comparison); ?></p>
+                        <?php endif; ?>
+                        <?php if ($totalShare !== null): ?>
+                            <p class="text-muted">Total consumption is <?php echo e($energyShare($totalShare)); ?> of <?php echo e($energy['outcode']); ?>.</p>
+                        <?php endif; ?>
+                    <?php endif; ?>
+                </div>
+            <?php endforeach; ?>
+        </div>
+
         <?php if (is_array($crime)): ?>
             <h3 class="mt-4">Crime near <?php echo e($pcodeDisplay); ?></h3>
             <?php if ($crime['status'] === 'unavailable'): ?>
@@ -223,7 +327,7 @@
 
         <h3 class="mt-4">Registered companies in <?php echo e($pcodeDisplay); ?></h3>
         <ul class="record-list">
-            <?php while ($comp_data = $comp_query->fetch(PDO::FETCH_ASSOC)): ?>
+            <?php foreach ($companiesHere as $comp_data): ?>
                 <li class="record">
                     <div class="record__title">
                         <a href="/company/number/<?php echo eUrl($comp_data['CompanyNumber']); ?>">
@@ -247,33 +351,7 @@
                         ?>
                     </div>
                 </li>
-            <?php endwhile; ?>
-        </ul>
-
-        <h3 class="mt-4">VAT registered businesses in <?php echo e($pcodeDisplay); ?></h3>
-        <ul class="record-list">
-            <?php while ($vat_data = $vat_query->fetch(PDO::FETCH_ASSOC)): ?>
-                <li class="record">
-                    <div class="record__title">
-                        <?php echo e($vat_data['company_name']); ?>
-                        <span class="record__meta">GB<?php echo e($vat_data['vat_number']); ?></span>
-                    </div>
-                    <div class="record__body">
-                        <?php
-                        $addr = array_filter([
-                            $vat_data['address1']    ?? '',
-                            $vat_data['address2']    ?? '',
-                            $vat_data['address3']    ?? '',
-                            $vat_data['address4']    ?? '',
-                            $vat_data['address5']    ?? '',
-                            $vat_data['postcode']    ?? '',
-                            $vat_data['country_code'] ?? '',
-                        ], static function ($v) { return $v !== '' && $v !== null; });
-                        echo e(implode(', ', $addr));
-                        ?>
-                    </div>
-                </li>
-            <?php endwhile; ?>
+            <?php endforeach; ?>
         </ul>
 
     </div>

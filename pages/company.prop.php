@@ -43,9 +43,21 @@ $fdata = $dataOps->fetchFilingsForCompany($comp_data['CompanyNumber'], $api);
 
 $companyName   = (string) ($comp_data['CompanyName'] ?? '');
 $companyNumber = (string) ($comp_data['CompanyNumber'] ?? '');
+$privacy = (new privacySuppression($app))->forCompany($companyNumber);
+foreach ($fdata as &$filingRow) {
+    $transactionId = (string) ($filingRow['transaction_id'] ?? '');
+    if ($transactionId !== '' && isset($privacy['filings'][$transactionId])) {
+        $filingRow['description_hidden'] = true;
+    }
+}
+unset($filingRow);
 $canRefreshAnalysis = !visitorCheck::cacheOnly();
-$shareholderSaved = (new shareholderAnalysis($app, $api))->savedView($companyNumber);
-$financialSaved = (new accountsAnalysis($app, $api, $dataOps))->savedView($companyNumber);
+$shareholderSaved = $privacy['shareholders']
+    ? null
+    : (new shareholderAnalysis($app, $api))->savedView($companyNumber);
+$financialSaved = $privacy['financials']
+    ? null
+    : (new accountsAnalysis($app, $api, $dataOps))->savedView($companyNumber);
 $pageTitle = trim($companyName . ' ' . $companyNumber);
 $canonical = SITE_URL . 'company/number/' . rawurlencode($companyNumber);
 
@@ -54,5 +66,5 @@ $place = $town !== '' ? $town : 'UK';
 $sicDescription = trim((string) ($sic_data['description'] ?? ''));
 $pageDescription = 'Information about ' . $companyName
     . ' with registration number ' . $companyNumber
-    . ' based in ' . $place
+    . ($privacy['address'] ? '' : ' based in ' . $place)
     . ($sicDescription !== '' ? ' and operating in ' . $sicDescription : '');

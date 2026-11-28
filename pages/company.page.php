@@ -45,6 +45,9 @@ $hasSic    = !empty($sic_data['code']);
                         <span class="eyebrow">Registered address</span>
                         <h2 class="mt-0"><?php echo e($comp_data['CompanyName']); ?></h2>
 
+                        <?php if (!empty($privacy['address'])): ?>
+                            <p class="mt-2">Address hidden for data privacy</p>
+                        <?php else: ?>
                         <p class="mt-2">
                             <?php
                             $addressParts = array_filter([
@@ -80,6 +83,7 @@ $hasSic    = !empty($sic_data['code']);
                                     <i class="fa fa-map-marker" aria-hidden="true"></i> View on Google Maps
                                 </a>
                             </p>
+                        <?php endif; ?>
                         <?php endif; ?>
 
                         <?php
@@ -156,6 +160,9 @@ $hasSic    = !empty($sic_data['code']);
 
             <!-- ======================================================== Financials ======================================================== -->
             <article id="financial" class="tabs__panel" role="tabpanel">
+                <?php if (!empty($privacy['financials'])): ?>
+                    <p>Financial history is hidden for data privacy</p>
+                <?php else: ?>
                 <?php
                 $financialUpdated = is_array($financialSaved) ? trim((string) ($financialSaved['updated'] ?? '')) : '';
                 ?>
@@ -237,10 +244,14 @@ $hasSic    = !empty($sic_data['code']);
                         <?php endif; ?>
                     <?php endif; ?>
                 </div>
+                <?php endif; ?>
             </article>
 
             <!-- ======================================================== Shareholders ======================================================== -->
             <article id="shareholders" class="tabs__panel" role="tabpanel">
+                <?php if (!empty($privacy['shareholders'])): ?>
+                    <p>Shareholders hidden for data privacy</p>
+                <?php else: ?>
                 <?php
                 $shareholderUpdated = is_array($shareholderSaved) ? trim((string) ($shareholderSaved['updated'] ?? '')) : '';
                 ?>
@@ -303,6 +314,7 @@ $hasSic    = !empty($sic_data['code']);
                         <?php endif; ?>
                     <?php endif; ?>
                 </div>
+                <?php endif; ?>
             </article>
 
             <!-- ======================================================== Filing History ======================================================== -->
@@ -337,7 +349,13 @@ $hasSic    = !empty($sic_data['code']);
                                 </span>
                             </div>
                             <div class="record__body">
-                                <strong><?php echo e(ucwords(str_replace(['-', ','], [' ', ', '], (string) ($data['description'] ?? '')))); ?></strong>
+                                <strong><?php
+                                if (!empty($data['description_hidden'])) {
+                                    echo e('File description hidden for data privacy');
+                                } else {
+                                    echo e(ucwords(str_replace(['-', ','], [' ', ', '], (string) ($data['description'] ?? ''))));
+                                }
+                                ?></strong>
                             </div>
                         </li>
                     <?php endforeach; ?>

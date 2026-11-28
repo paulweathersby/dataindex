@@ -73,6 +73,12 @@ if (!$company) {
     exit;
 }
 
+if ((new privacySuppression($app))->forCompany($companyNumber)['shareholders']) {
+    http_response_code(403);
+    echo json_encode(['error' => 'Shareholders hidden for data privacy']);
+    exit;
+}
+
 set_time_limit(180);
 @ini_set('memory_limit', '256M');
 
