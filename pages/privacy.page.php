@@ -8,7 +8,7 @@
 <section class="section">
     <div class="container">
         <article class="legal">
-            <p class="text-muted">Last updated: 28 November 2026</p>
+            <p class="text-muted">Last updated: 3 December 2026</p>
 
             <p>This notice explains how Data Index, the operator of dataindex.online (the “site”), uses personal data. It is written for people in the United Kingdom and reflects the UK General Data Protection Regulation (UK GDPR) and the Data Protection Act 2018. Cookies are also covered by the Privacy and Electronic Communications Regulations (PECR).</p>
 
@@ -26,7 +26,7 @@
                 <li><strong>HMRC:</strong> the business name, VAT number and address returned when someone searches for or validates a GB VAT number. We may keep that result so a later lookup can be answered, and we refresh it when HMRC returns a newer result.</li>
                 <li><strong>Postcode data:</strong> location details for a postcode, together with companies linked to that postcode. A postcode page also shows residential sales from HM Land Registry Price Paid Data: the price, date, address and property type. It also shows 2024 metered gas and electricity consumption: the number of meters, and the total, mean and median consumption, each compared with the outcode so a postcode can be seen as a percentage of that area. It also shows a summary of street-level crime from data.police.uk for the latest published month, within a quarter of a mile of the postcode: how many crimes were recorded, by type, outcome and approximate street. Individual crime records are not stored. In Scotland that source only includes British Transport Police.</li>
             </ul>
-            <p>Where a privacy request has been accepted, the site withholds that company’s registered address, shareholder details, financial analysis, or the description of a particular filing. The page says that the information is hidden. A company whose address is withheld is also left off the postcode page. The underlying register is not changed.</p>
+            <p>Where a privacy request has been accepted, the site withholds that company’s registered address, shareholder details, financial analysis, or filing history. The page says that the information is hidden. A company whose address is withheld is also left off the postcode page. The underlying register is not changed.</p>
             <p>Information about a limited company is usually not personal data. It can be personal data where it identifies a living person, for example a sole trader’s name on a VAT record, or a home address that Companies House, HMRC or HM Land Registry publishes. Where that applies, we use the information to run this public index. The source is the relevant public body, or our stored copy of an earlier lookup. You can ask Companies House, HMRC or HM Land Registry to correct their records. You can also email us and ask us to review the copy we hold.</p>
 
             <h2>Information we collect when you use the site</h2>

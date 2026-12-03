@@ -326,6 +326,16 @@
         <?php endif; ?>
 
         <h3 class="mt-4">Registered companies in <?php echo e($pcodeDisplay); ?></h3>
+        <?php if ($companyTotal === 0): ?>
+            <p>No registered companies are listed for this postcode.</p>
+        <?php else: ?>
+        <?php if ($companyPages > 1): ?>
+            <p class="text-muted">
+                Showing <?php echo e(number_format((($companyPage - 1) * $companyPageSize) + 1)); ?>–<?php
+                echo e(number_format((($companyPage - 1) * $companyPageSize) + count($companiesHere)));
+                ?> of <?php echo e(number_format($companyTotal)); ?>.
+            </p>
+        <?php endif; ?>
         <ul class="record-list">
             <?php foreach ($companiesHere as $comp_data): ?>
                 <li class="record">
@@ -353,6 +363,23 @@
                 </li>
             <?php endforeach; ?>
         </ul>
+        <?php if ($companyPages > 1): ?>
+            <?php
+            $companyPageUrl = static function (int $page) use ($pcode_string): string {
+                $base = '/postalcode/postcode/' . rawurlencode($pcode_string);
+                return $page <= 1 ? $base : $base . '/page/' . $page;
+            };
+            ?>
+            <p class="btn-row">
+                <?php if ($companyPage > 1): ?>
+                    <a class="btn btn-outline" href="<?php echo eAttr($companyPageUrl($companyPage - 1)); ?>">Previous</a>
+                <?php endif; ?>
+                <?php if ($companyPage < $companyPages): ?>
+                    <a class="btn btn-outline" href="<?php echo eAttr($companyPageUrl($companyPage + 1)); ?>">Next</a>
+                <?php endif; ?>
+            </p>
+        <?php endif; ?>
+        <?php endif; ?>
 
     </div>
 </section>

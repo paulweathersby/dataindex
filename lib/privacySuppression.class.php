@@ -2,8 +2,8 @@
 /**
  * Records which company details are withheld from the public index.
  *
- * Company-level kinds are address, shareholders and financials.
- * A filing suppression hides that document's description only.
+ * Kinds are address, shareholders, financials and filings.
+ * A filings suppression hides the whole filing history.
  */
 
 declare(strict_types=1);
@@ -13,9 +13,10 @@ class privacySuppression
     public const ADDRESS = 'address';
     public const SHAREHOLDERS = 'shareholders';
     public const FINANCIALS = 'financials';
+    public const FILINGS = 'filings';
 
     /** @var list<string> */
-    public const COMPANY_KINDS = [self::ADDRESS, self::SHAREHOLDERS, self::FINANCIALS];
+    public const COMPANY_KINDS = [self::ADDRESS, self::SHAREHOLDERS, self::FINANCIALS, self::FILINGS];
 
     /** @var app */
     private $app;
@@ -26,7 +27,7 @@ class privacySuppression
     }
 
     /**
-     * @return array{address:bool,shareholders:bool,financials:bool,filings:array<string,bool>}
+     * @return array{address:bool,shareholders:bool,financials:bool,filings:bool}
      */
     public function forCompany(string $companyNumber): array
     {
@@ -35,7 +36,7 @@ class privacySuppression
             'address' => false,
             'shareholders' => false,
             'financials' => false,
-            'filings' => [],
+            'filings' => false,
         ];
         if ($companyNumber === '') {
             return $result;
@@ -49,17 +50,6 @@ class privacySuppression
             foreach ($kinds as $kind) {
                 if (is_string($kind) && isset($result[$kind]) && is_bool($result[$kind])) {
                     $result[$kind] = true;
-                }
-            }
-
-            $filings = $this->app->query(
-                'SELECT transaction_id FROM filing_description_suppressions WHERE company_number = :cn',
-                [':cn' => $companyNumber]
-            )->fetchAll(PDO::FETCH_COLUMN);
-            foreach ($filings as $transactionId) {
-                $transactionId = trim((string) $transactionId);
-                if ($transactionId !== '') {
-                    $result['filings'][$transactionId] = true;
                 }
             }
         } catch (Throwable $exception) {
@@ -145,53 +135,6 @@ class privacySuppression
     }
 
     /**
-     * Update description suppressions for the filings shown in the form.
-     * Filings that were not on the form are left as they are.
-     *
-     * @param list<string> $shownTransactionIds
-     * @param list<string> $hiddenTransactionIds
-     */
-    public function saveFilingDescriptions(string $companyNumber, array $shownTransactionIds, array $hiddenTransactionIds): void
-    {
-        $companyNumber = $this->normaliseCompanyNumber($companyNumber);
-        if ($companyNumber === '') {
-            return;
-        }
-
-        $shown = [];
-        foreach ($shownTransactionIds as $transactionId) {
-            $transactionId = $this->normaliseTransactionId((string) $transactionId);
-            if ($transactionId !== '') {
-                $shown[$transactionId] = true;
-            }
-        }
-        $hidden = [];
-        foreach ($hiddenTransactionIds as $transactionId) {
-            $transactionId = $this->normaliseTransactionId((string) $transactionId);
-            if ($transactionId !== '' && isset($shown[$transactionId])) {
-                $hidden[$transactionId] = true;
-            }
-        }
-        if ($shown === []) {
-            return;
-        }
-
-        $delete = $this->app->db->prepare(
-            'DELETE FROM filing_description_suppressions WHERE company_number = ? AND transaction_id = ?'
-        );
-        $insert = $this->app->db->prepare(
-            'INSERT INTO filing_description_suppressions (company_number, transaction_id, created_at)
-             VALUES (?, ?, NOW())'
-        );
-        foreach (array_keys($shown) as $transactionId) {
-            $delete->execute([$companyNumber, $transactionId]);
-            if (isset($hidden[$transactionId])) {
-                $insert->execute([$companyNumber, $transactionId]);
-            }
-        }
-    }
-
-    /**
      * @return list<array{company_number:string,kind:string,created_at:string,company_name:string}>
      */
     public function recentCompanySuppressions(int $limit = 100): array
@@ -200,25 +143,6 @@ class privacySuppression
         $rows = $this->app->query(
             'SELECT company_number, kind, created_at
              FROM company_suppressions
-             ORDER BY created_at DESC, company_number
-             LIMIT ' . $limit
-        )->fetchAll(PDO::FETCH_ASSOC);
-        if (!is_array($rows) || $rows === []) {
-            return [];
-        }
-
-        return $this->attachCompanyNames($rows);
-    }
-
-    /**
-     * @return list<array{company_number:string,transaction_id:string,created_at:string,company_name:string}>
-     */
-    public function recentFilingSuppressions(int $limit = 100): array
-    {
-        $limit = max(1, min(200, $limit));
-        $rows = $this->app->query(
-            'SELECT company_number, transaction_id, created_at
-             FROM filing_description_suppressions
              ORDER BY created_at DESC, company_number
              LIMIT ' . $limit
         )->fetchAll(PDO::FETCH_ASSOC);
@@ -332,38 +256,6 @@ class privacySuppression
         ];
     }
 
-    /**
-     * The filing history the company page shows. That page uses Companies
-     * House when the stored copy is older than 24 hours, so a filing can
-     * appear there before it is stored. Description suppressions match the
-     * transaction id, including for a filing that is not in the table yet.
-     * A filing with no transaction id is listed but cannot be hidden.
-     *
-     * @return list<array{date:string,type:string,description:string,transaction_id:string}>
-     */
-    public function filings(string $companyNumber, int $limit = 400): array
-    {
-        $companyNumber = $this->normaliseCompanyNumber($companyNumber);
-        if ($companyNumber === '') {
-            return [];
-        }
-        $limit = max(1, min(500, $limit));
-        $rows = (new dataOps($this->app))->fetchFilingsForCompany($companyNumber, new apiRequest($this->app));
-        $rows = array_slice($rows, 0, $limit);
-
-        $filings = [];
-        foreach ($rows as $row) {
-            $filings[] = [
-                'date' => (string) ($row['date'] ?? ''),
-                'type' => (string) ($row['type'] ?? ''),
-                'description' => (string) ($row['description'] ?? ''),
-                'transaction_id' => $this->normaliseTransactionId((string) ($row['transaction_id'] ?? '')),
-            ];
-        }
-
-        return $filings;
-    }
-
     public function normaliseCompanyNumber(string $companyNumber): string
     {
         $companyNumber = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $companyNumber) ?? '');
@@ -372,18 +264,5 @@ class privacySuppression
         }
 
         return $companyNumber;
-    }
-
-    public function normaliseTransactionId(string $transactionId): string
-    {
-        $transactionId = trim($transactionId);
-        if ($transactionId === '' || strlen($transactionId) > 100) {
-            return '';
-        }
-        if (preg_match('/^[A-Za-z0-9_-]+$/', $transactionId) !== 1) {
-            return '';
-        }
-
-        return $transactionId;
     }
 }

@@ -16,22 +16,48 @@ $pcode_data = $app->query(
     [':pcode' => $pcode]
 )->fetch(PDO::FETCH_ASSOC) ?: [];
 
-$comp_query = $app->query(
-    "SELECT * FROM companies WHERE RegAddress_Postcode = :pcode",
-    [':pcode' => $pcode]
-);
-$companiesHere = $comp_query->fetchAll(PDO::FETCH_ASSOC);
-$hiddenCompanyAddresses = (new privacySuppression($app))->addressHiddenNumbers(
-    array_map(static function (array $row): string {
-        return (string) ($row['CompanyNumber'] ?? '');
-    }, $companiesHere)
-);
-$companiesHere = array_values(array_filter(
-    $companiesHere,
-    static function (array $row) use ($hiddenCompanyAddresses): bool {
-        return empty($hiddenCompanyAddresses[(string) ($row['CompanyNumber'] ?? '')]);
+// A registered-office postcode can have tens of thousands of companies.
+// Loading every column of every row exhausts the PHP memory limit, so the
+// list is paged and only the columns shown on the page are selected.
+$companyPageSize = 100;
+$companyPage = (int) ($pathArray['page'] ?? 1);
+if ($companyPage < 1) {
+    $companyPage = 1;
+}
+$companyColumns = 'c.CompanyNumber, c.CompanyName, c.RegAddress_CareOf, c.RegAddress_POBox,
+                   c.RegAddress_AddressLine1, c.RegAddress_AddressLine2, c.RegAddress_Town,
+                   c.RegAddress_County, c.RegAddress_Postcode, c.RegAddressCountry';
+$companyHidden = " AND NOT EXISTS (
+        SELECT 1 FROM company_suppressions s
+        WHERE s.company_number = c.CompanyNumber AND s.kind = 'address'
+    )";
+$loadCompanies = static function (string $hiddenSql) use ($app, $pcode, $companyColumns, $companyPageSize, &$companyPage): array {
+    $total = (int) $app->query(
+        'SELECT COUNT(*) FROM companies c WHERE c.RegAddress_Postcode = :pcode' . $hiddenSql,
+        [':pcode' => $pcode]
+    )->fetchColumn();
+    $pages = max(1, (int) ceil($total / $companyPageSize));
+    if ($companyPage > $pages) {
+        $companyPage = $pages;
     }
-));
+    $offset = ($companyPage - 1) * $companyPageSize;
+    $rows = $app->query(
+        'SELECT ' . $companyColumns . '
+         FROM companies c
+         WHERE c.RegAddress_Postcode = :pcode' . $hiddenSql . '
+         ORDER BY c.CompanyName, c.CompanyNumber
+         LIMIT ' . $companyPageSize . ' OFFSET ' . $offset,
+        [':pcode' => $pcode]
+    )->fetchAll(PDO::FETCH_ASSOC);
+
+    return [$rows, $total, $pages];
+};
+try {
+    [$companiesHere, $companyTotal, $companyPages] = $loadCompanies($companyHidden);
+} catch (Throwable $exception) {
+    error_log('postalcode companies: ' . $exception->getMessage());
+    [$companiesHere, $companyTotal, $companyPages] = $loadCompanies('');
+}
 
 $price_query = $app->query(
     'SELECT price, date_of_transfer, property_type, old_new, duration,

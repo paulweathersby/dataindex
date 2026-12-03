@@ -39,18 +39,12 @@ if (!empty($sic_data['section'])) {
 $api     = new apiRequest($app);
 $dataOps = new dataOps($app);
 
-$fdata = $dataOps->fetchFilingsForCompany($comp_data['CompanyNumber'], $api);
-
 $companyName   = (string) ($comp_data['CompanyName'] ?? '');
 $companyNumber = (string) ($comp_data['CompanyNumber'] ?? '');
 $privacy = (new privacySuppression($app))->forCompany($companyNumber);
-foreach ($fdata as &$filingRow) {
-    $transactionId = (string) ($filingRow['transaction_id'] ?? '');
-    if ($transactionId !== '' && isset($privacy['filings'][$transactionId])) {
-        $filingRow['description_hidden'] = true;
-    }
-}
-unset($filingRow);
+$fdata = !empty($privacy['filings'])
+    ? []
+    : $dataOps->fetchFilingsForCompany($companyNumber, $api);
 $canRefreshAnalysis = !visitorCheck::cacheOnly();
 $shareholderSaved = $privacy['shareholders']
     ? null

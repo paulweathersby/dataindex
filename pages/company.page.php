@@ -319,6 +319,9 @@ $hasSic    = !empty($sic_data['code']);
 
             <!-- ======================================================== Filing History ======================================================== -->
             <article id="filing-history" class="tabs__panel" role="tabpanel">
+                <?php if (!empty($privacy['filings'])): ?>
+                    <p>Filing history is hidden for data privacy</p>
+                <?php else: ?>
                 <p class="text-muted">Documents filed at Companies House.</p>
                 <?php if ($fdata === []): ?>
                     <p>No filing history is available for this company.</p>
@@ -349,17 +352,12 @@ $hasSic    = !empty($sic_data['code']);
                                 </span>
                             </div>
                             <div class="record__body">
-                                <strong><?php
-                                if (!empty($data['description_hidden'])) {
-                                    echo e('File description hidden for data privacy');
-                                } else {
-                                    echo e(ucwords(str_replace(['-', ','], [' ', ', '], (string) ($data['description'] ?? ''))));
-                                }
-                                ?></strong>
+                                <strong><?php echo e(ucwords(str_replace(['-', ','], [' ', ', '], (string) ($data['description'] ?? '')))); ?></strong>
                             </div>
                         </li>
                     <?php endforeach; ?>
                 </ul>
+                <?php endif; ?>
                 <?php endif; ?>
             </article>
         </div>
